@@ -33,6 +33,6 @@
     "serve": "node tools/serve.mjs"
   },
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   }
 }

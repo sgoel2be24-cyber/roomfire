@@ -18,9 +18,16 @@ Walk, don't run, and keep off the stairs.
 |---|---|
 | Android 8 or newer | Copy `Roomfire.apk` to the phone and open it. Allow installs from that app when asked. |
 | iPhone (iOS 16 or newer), with a Mac | `npm install`, then `npm run ios`. In Xcode choose your team under Signing, plug in the phone, press Run. A free Apple ID works, but the app has to be reinstalled every 7 days. |
-| iPhone, no Mac | Open the web version in Safari; it joins the same matches as the Android app. To put it online: Settings → Pages → Source: **GitHub Actions**, then Actions → Build Roomfire → Run workflow. Free GitHub plans need the repository to be public for this. |
+| Browser, Android | Open the web version in Chrome. Tap **Install the app** on the first screen for its own icon and full screen. |
+| Browser, iPhone | Open the web version in Safari. |
 
-Needs Node 24 or newer.
+Needs Node 24.
+
+The browser version and both apps join each other's matches.
+
+## Put the web version online
+
+Import this repository at [vercel.com/new](https://vercel.com/new) and press Deploy; `vercel.json` holds the settings. Every push to `main` updates it. Any other static host works too: run `npm run build` and serve `dist/` over https, which phones require for the camera.
 
 ## How it works
 

@@ -17,7 +17,18 @@ export async function awake(on: boolean) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && want && !native) { lock = null; void awake(true); } });
 /** Browser only: go full screen and sideways where the phone lets a page do that (Android). */
-export async function immersive() { if (native || !matchMedia('(pointer: coarse)').matches) return; try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await (screen.orientation as never as { lock?(o: string): Promise<void> }).lock?.('landscape'); } catch { /* iPhone Safari: the player turns the phone */ } }
+let wantFull = false;
+export async function immersive(on = true) {
+  if (native || !matchMedia('(pointer: coarse)').matches) return; wantFull = on; if (!on) return;
+  try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); await (screen.orientation as never as { lock?(o: string): Promise<void> }).lock?.('landscape'); } catch { /* too long since the tap, or iPhone Safari: the player turns the phone */ }
+}
+// Android allows full screen only just after a tap, and the camera question often outlasts that. Its back gesture also ends full screen. Either way, the next tap brings it back.
+addEventListener('pointerup', () => { if (wantFull && !document.fullscreenElement) void immersive(); }, true);
+/** Chrome on Android offers to install the page as an app; keep the offer for our own button. */
+export function installable(ready: (ask: (() => void) | null) => void) {
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ready(() => { void (e as Event & { prompt(): Promise<unknown> }).prompt(); ready(null); }); });
+  addEventListener('appinstalled', () => ready(null));
+}
 export function motion(cb: (yaw: number, pitch: number, jolt: number) => void) {
   const D = window.DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> } | undefined; if (!D) return;
   const go = () => addEventListener('devicemotion', e => { const r = e.rotationRate, a = e.acceleration; if (!r) return; const o = (screen.orientation?.angle ?? (window as never as { orientation?: number }).orientation ?? 0) as number; const j = a ? Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0) : 0, x = r.beta ?? 0, y = r.gamma ?? 0; o === 90 ? cb(-x, y, j) : o === 270 || o === -90 ? cb(x, -y, j) : cb(y, x, j); });

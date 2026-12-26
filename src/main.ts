@@ -8,7 +8,7 @@ import { Stage } from './render/stage';
 import { Vision } from './vision/vision';
 import { average, identify } from './vision/outfit';
 import { mute, sfx, unlock } from './audio';
-import { awake, buzz, immersive, motion, native, store, token } from './platform';
+import { awake, buzz, immersive, installable, motion, native, store, token } from './platform';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = (tag: string, text = '', cls = '') => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -38,7 +38,7 @@ async function prepare() { unlock(); mute(!soundOn); if (!moving && !onClaude())
     motion((y, p, j) => stage.swing(y, p, j)); } if (vision.failed) { vision.failed = ''; void vision.load(); } waiting('Opening the camera'); await vision.camera(); stage.setVideo(vision.video); void immersive(); void awake(true); }
 async function enter(make: () => Promise<Session>) {
   if (busy) return; busy = true;
-  try { await prepare(); waiting('Connecting'); session = await make(); bind(session); }
+  try { await prepare(); waiting('Connecting'); session = await make(); bind(session); if (!native && !onClaude() && history.state !== 'match') history.pushState('match', ''); }
   catch (e) { vision.stop(); stage.setVideo(null); void awake(false); toast(e instanceof LinkError || e instanceof Error ? e.message : 'Something went wrong. Try again.', 5200); }
   finally { waiting(''); busy = false; }
 }
@@ -48,7 +48,10 @@ $<HTMLFormElement>('joinform').onsubmit = ev => { ev.preventDefault(); const cod
 $('practice').onclick = () => enter(async () => { practice = true; return Session.practice(localLink(), who()); }).then(() => { if (!session) practice = false; else beginWhenReady(); });
 function beginWhenReady() { if (!session || !practice) return; if (vision.failed) { toast('Person detection could not load. Check your internet and try again.', 5000); return leave(); } if (vision.ready) { waiting(''); session.start(); } else { waiting(`Loading person detection ${Math.round(vision.progress * 100)}%`); setTimeout(beginWhenReady, 200); } }
 
-function leave() { session?.leave(); session = null; practice = false; waiting(''); vision.stop(); stage.setVideo(null); void awake(false); wear(COLORS[color].hex); show('home'); }
+function leave() { session?.leave(); session = null; practice = false; waiting(''); vision.stop(); stage.setVideo(null); void awake(false); void immersive(false); wear(COLORS[color].hex); show('home'); if (history.state === 'match') history.back(); }
+/** The phone's back button in a browser: menu during a match, one step back anywhere else. */
+addEventListener('popstate', () => { if (!session) return; if (screen === 'lobby' || screen === 'over') return leave(); history.pushState('match', ''); screen === 'scan' ? $('scanstop').click() : $('menu').classList.toggle('open'); });
+installable(ask => { const b = $('install'); b.hidden = !ask; b.onclick = ask; });
 
 // ---------- session ----------
 let phase = '';
