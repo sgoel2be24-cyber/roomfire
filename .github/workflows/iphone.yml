@@ -1,0 +1,38 @@
+# Plays a match between the iPhone app (in a simulator) and Chrome. Mac minutes are costly on private repositories,
+# so it runs only when the iPhone app or this check changes, or when started by hand.
+name: iPhone match check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'src/smoke.ts', 'src/net/**', 'src/vision/**', 'tools/iphone_check.mjs', '.github/workflows/iphone.yml', 'package-lock.json']
+concurrency: { group: iphone, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  match:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci && npm i --no-save --no-audit playwright-core
+      - name: Build the web game and the self-testing iPhone app
+        run: |
+          npm run build && cp -R dist "$RUNNER_TEMP/play"
+          npx vite build --mode smoke && npx cap sync ios
+          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
+          ls -la build/Build/Products/Debug-iphonesimulator/App.app build/Build/Products/Debug-iphonesimulator/App.app/public/models
+      - name: Start an iPhone
+        run: |
+          sim=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .key as $k | .value[] | select(.name | startswith("iPhone")) | {k: $k, n: .name, u: .udid}] | sort_by(.k) | last')
+          echo "$sim"; id=$(echo "$sim" | jq -r .u); echo "SIM=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b | tail -1
+          xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/App.app
+      - name: Play one match
+        run: |
+          (sleep 25; xcrun simctl io "$SIM" screenshot shot-1.png; sleep 20; xcrun simctl io "$SIM" screenshot shot-2.png) > /dev/null 2>&1 &
+          PLAY="$RUNNER_TEMP/play" node tools/iphone_check.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: iPhone-screenshots, path: 'shot-*.png', if-no-files-found: ignore }

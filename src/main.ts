@@ -185,3 +185,4 @@ document.addEventListener('visibilitychange', () => { trigger = false; if (docum
 for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, e => e.preventDefault());
 void vision.load(); void warmRoom();
 if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) Object.assign(window, { rf: { vision, stage, get session() { return session; } } });
+if (import.meta.env.MODE === 'smoke') void import('./smoke').then(m => m.smoke(stage, vision, () => session));
