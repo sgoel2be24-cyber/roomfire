@@ -1,6 +1,6 @@
 name: Build Roomfire
 on:
-  push: { branches: [main] }
+  push: { branches: [main], paths-ignore: ['**.md'] }
   workflow_dispatch:
 concurrency: { group: build, cancel-in-progress: true }
 permissions: { contents: read, pages: read }
