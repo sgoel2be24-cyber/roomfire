@@ -1,0 +1,8 @@
+{
+  "appId": "com.roomfire.game",
+  "appName": "Roomfire",
+  "webDir": "dist",
+  "backgroundColor": "#dff5f8",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never", "scrollEnabled": false }
+}

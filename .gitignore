@@ -1,0 +1,7 @@
+node_modules/
+dist/
+dist-claude/
+*.apk
+*.ipa
+*.log
+.DS_Store

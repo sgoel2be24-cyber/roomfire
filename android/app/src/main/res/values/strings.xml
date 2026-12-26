@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Roomfire</string>
+    <string name="title_activity_main">Roomfire</string>
+    <string name="package_name">com.roomfire.game</string>
+    <string name="custom_url_scheme">com.roomfire.game</string>
+</resources>

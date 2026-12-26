@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Roomfire</title>
+<meta name="claude:search" content="Roomfire is an augmented reality laser tag shooter for phones. Players host or join a match with a four-letter code, point the camera at each other around the house and shoot; the game spots people through the camera, tracks health and ammo and keeps score. It shows a teal rifle over the live camera picture. Also known as an AR FPS or phone laser tag.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#dff5f8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body data-screen="home">
+<canvas id="view" aria-hidden="true"></canvas>
+
+<main id="home" class="sheet">
+  <h1>Roomfire</h1>
+  <p>Laser tag around your own house. Your phone is the rifle, your friends are the targets.</p>
+  <div class="who"><label for="name">Your name</label><input id="name" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Player"><div id="colors" role="radiogroup" aria-label="Rifle colour"></div></div>
+  <div class="go"><button id="host" class="main">Host a match</button><form id="joinform"><input id="code" aria-label="Match code" placeholder="CODE" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button id="join">Join</button></form></div>
+  <button id="practice" class="link">Practise alone</button>
+</main>
+
+<section id="lobby" class="sheet" aria-label="Lobby">
+  <header><button id="back" class="link">Leave</button><div class="code"><span id="codehint">Friends join with</span><strong id="roomcode"></strong></div><button id="share" class="small">Share</button></header>
+  <div class="mid"><ul id="players"></ul>
+  <p id="tip"></p></div>
+  <div id="settings"><fieldset id="mode"><legend>Mode</legend></fieldset><fieldset id="minutes"><legend>Minutes</legend></fieldset><fieldset id="goal"><legend>First to</legend></fieldset></div>
+  <button id="start" class="main">Start</button>
+</section>
+
+<section id="hud" aria-label="Match">
+  <div id="tags"></div><div id="cross"><i></i><i></i><i></i><i></i></div><div id="marker"><i></i><i></i><i></i><i></i></div>
+  <div class="top"><button id="pause" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M9 7v10M15 7v10"/></svg></button><span id="clock">5:00</span></div>
+  <div id="score"></div><ol id="feed"></ol>
+  <div class="hp"><span id="hp">100</span><b><i id="hpbar"></i></b></div>
+  <div id="ammo">40</div><div class="mag"><b><i id="magbar"></i></b></div>
+  <div id="big" role="status"></div>
+  <button id="zoom" aria-label="Zoom">2×</button><button id="reload" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 3v4.6h-4.6"/></svg></button><button id="fire" aria-label="Fire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.4"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg></button>
+</section>
+
+<section id="scan" aria-label="Scan outfit"><div class="frame"></div><p id="scantext"></p><b><i id="scanbar"></i></b><button id="scanstop" class="small">Cancel</button></section>
+<section id="menu" role="dialog" aria-label="Menu"><div><h2>Match menu</h2><p>The match keeps running.</p><button id="resume" class="main">Keep playing</button><button id="sound">Sound on</button><button id="quit">Leave match</button></div></section>
+<section id="over" class="sheet" aria-label="Result"><h2 id="result"></h2><ol id="board"></ol><div class="go"><button id="again" class="main">Play again</button><button id="exit">Leave</button></div></section>
+<div id="turn"><svg viewBox="0 0 120 80"><rect x="42" y="6" width="36" height="68" rx="7"/><path d="M20 58A44 44 0 0 1 20 20M12 24l8-6 7 7"/></svg><p>Turn your phone sideways to play</p></div>
+<div id="toast" role="alert"></div>
+<div id="wait"><p id="waittext"></p></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
