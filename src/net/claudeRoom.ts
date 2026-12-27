@@ -17,7 +17,7 @@ export const warmRoom = () => (lobby ??= onClaude() ? (window.claude!.use('room'
 function byCode(r: Lobby, code: string): Room {
   const mine = (list: readonly RoomPeer[]) => list.filter(p => p.sameTab || p.presence.code === code);
   return {
-    presence: p => r.presence({ ...p, code }), peers: () => mine(r.peers()), onConnection: f => r.onConnection(f), leave: () => r.presence({ code: null, host: null, out: null, s_state: null, s_sigs: null }),
+    presence: p => r.presence({ ...p, code }), peers: () => mine(r.peers()), onConnection: f => r.onConnection(f), leave: () => r.presence({ code: null, host: null, out: null, s_state: null, s_sigs: null, s_looks: null }),
     onPeers(f) { let before = new Map<string, RoomPeer>(); return r.onPeers(c => { const peers = mine(c.peers), now = new Map(peers.map(p => [p.peer, p])); const left = [...before.values()].filter(p => !now.has(p.peer)); before = now; f({ peers, left }); }); },
   };
 }

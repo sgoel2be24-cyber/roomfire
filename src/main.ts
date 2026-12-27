@@ -1,12 +1,13 @@
 import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; import '@fontsource/barlow/latin-700.css'; import '@fontsource/barlow-condensed/latin-700.css'; import './ui.css';
-import { COLORS, ranking, RULES, TEAM, teamScore, winner, type GameEvent, type Player } from './game/rules';
+import { COLORS, ranking, RULES, TEAM, teamScore, winner, type GameEvent, type Player, type Zone } from './game/rules';
 import { Session } from './game/session';
 import { cleanCode, LinkError, localLink, newCode, type Link } from './net/link';
 import { claudeLink, onClaude, warmRoom } from './net/claudeRoom';
 import { hostPeer, joinPeer } from './net/peer';
 import { Stage } from './render/stage';
 import { Vision } from './vision/vision';
-import { average, identify } from './vision/outfit';
+import { fit, identify, similarity, viewsOf, type Name } from './vision/outfit';
+import type { Track } from './vision/aim';
 import { mute, sfx, unlock } from './audio';
 import { awake, buzz, immersive, installable, motion, native, store, token } from './platform';
 
@@ -57,7 +58,7 @@ installable(ask => { const b = $('install'); b.hidden = !ask; b.onclick = ask; }
 let phase = '';
 function bind(s: Session) {
   phase = ''; ammo = RULES.mag; reloading = 0; feed = [];
-  s.onState = () => { const p = s.state.phase, me = s.mine(); if (me) wear(hexOf(me)); vision.known = s.sigs; vision.wantSig = s.state.players.length > 2 || screen === 'scan'; if (p !== phase) enterPhase(p); if (p === 'lobby') drawLobby(); if (p === 'over') drawOver(); };
+  s.onState = () => { const p = s.state.phase, me = s.mine(); if (me) wear(hexOf(me)); vision.known = s.known; vision.wantSig = s.state.players.length > 2 || screen === 'scan'; if (p !== phase) enterPhase(p); if (p === 'lobby') drawLobby(); if (p === 'over') drawOver(); };
   s.onEvent = onEvent;
   s.onStatus = st => { if (st === 'lost') toast('Connection dropped. Reconnecting', 9000); else if (st === 'back') toast('Back in the match'); else if (st === 'full') { toast('That match is full (8 players).', 5000); leave(); } else { toast('The host closed the match.', 5000); leave(); } };
   $('toast').classList.remove('on'); show('lobby'); s.onState();
@@ -65,7 +66,7 @@ function bind(s: Session) {
 function enterPhase(p: string) {
   phase = p; if (!session) return;
   if (p === 'lobby') show('lobby');
-  else if (p === 'count') { scanning = null; ammo = RULES.mag; reloading = 0; trigger = false; zoomTo(1); feed = []; drawFeed(); lastCount = 0; show('game'); vision.tracker.clear(); if (!vision.ready) toast(vision.failed ? 'Person detection did not load on this phone.' : 'Person detection is still loading'); }
+  else if (p === 'count') { scanning = null; ammo = RULES.mag; reloading = 0; trigger = false; early = []; zoomTo(1); feed = []; drawFeed(); lastCount = 0; show('game'); vision.tracker.clear(); if (!vision.ready) toast(vision.failed ? 'Person detection did not load on this phone.' : 'Person detection is still loading'); }
   else if (p === 'live') { if (screen !== 'game') show('game'); sfx.go(); }
   else if (p === 'over') { show('over'); const w = winner(session.state), me = session.mine(); w && me && ('team' in w ? w.team === me.team : w.id === me.id) ? sfx.win() : sfx.lose(); }
 }
@@ -89,7 +90,7 @@ function drawLobby() {
     return li;
   }));
   const load = vision.failed ? 'Person detection did not load. Leave and try again on a better connection.' : vision.ready ? '' : `Loading person detection ${Math.round(vision.progress * 100)}%. `, unscanned = st.players.filter(p => !p.scanned).length;
-  $('tip').textContent = load + (st.players.length < 2 ? 'Up to 8 players, Android and iPhone together.' : crowd ? (unscanned > 0 ? `${unscanned} to scan. With three or more players, scan everyone’s outfit once so the game can tell you apart. Different coloured tops work best.` : 'Everyone is scanned. Keep the same clothes on.') : 'Two players: just start. Anyone the camera sees counts as your rival, so keep others out of the way.') + ' Walk, don’t run, and keep off the stairs.';
+  $('tip').textContent = load + (st.players.length < 2 ? 'Up to 8 players, Android and iPhone together.' : crowd ? (unscanned > 0 ? `${unscanned} to scan. With three or more players, scan everyone’s outfit once, front and back, so the game can tell you apart. Different coloured tops work best.` : 'Everyone is scanned. Keep the same clothes on.') : 'Two players: just start. Anyone the camera sees counts as your rival, so keep others out of the way.') + ' Walk, don’t run, and keep off the stairs.';
   settings.forEach(f => f()); const b = $<HTMLButtonElement>('start'), why = s.isHost ? s.blocker() : `Waiting for ${st.players.find(p => p.id === st.hostId)?.name ?? 'the host'} to start`; b.textContent = why ?? 'Start'; b.disabled = !!why || !!vision.failed || (s.isHost && !vision.ready);
 }
 $('start').onclick = () => { unlock(); session?.start(); }; $('back').onclick = leave;
@@ -98,16 +99,24 @@ $('share').onclick = () => { const base = native ? PLAY_URL : location.origin + 
 vision.onProgress = () => { document.body.dataset.finder = vision.failed || (vision.ready ? vision.how : 'loading'); if (screen === 'lobby' && session) drawLobby(); };
 
 // ---------- outfit scan ----------
-let scanning: { id: string; name: string; sigs: number[][]; started: number } | null = null;
-function startScan(p: Player) { if (!vision.ready) return toast('Person detection is still loading.'); scanning = { id: p.id, name: p.name, sigs: [], started: 0 }; vision.wantSig = true; vision.zoom = stage.zoom = 1; show('scan'); }
+/** Long enough for one slow turn on the spot. */
+const TWINS = .93, SCAN_MS = 5000, SCAN_LOOKS = 9;
+let scanning: { id: string; name: string; sigs: number[][]; seenMs: number; at: number; body: number } | null = null;
+function startScan(p: Player) { if (!vision.ready) return toast('Person detection is still loading.'); scanning = { id: p.id, name: p.name, sigs: [], seenMs: 0, at: 0, body: 0 }; vision.wantSig = true; vision.zoom = stage.zoom = 1; show('scan'); }
 $('scanstop').onclick = () => { scanning = null; show('lobby'); };
 let lastSeen = 0;
 function scanFrame(now: number) {
   const s = scanning; if (!s) return; const a = vision.tracker.aimed(now);
-  if (a?.track.sig && a.track.seen !== lastSeen && a.track.box.h > .3) { lastSeen = a.track.seen; s.started ||= now; s.sigs.push(a.track.sig); }
-  const k = s.started ? Math.min(1, Math.min(s.sigs.length / 10, (now - s.started) / 1400)) : 0; $('scanbar').style.width = k * 100 + '%';
-  $('scantext').textContent = a ? a.track.box.h > .3 ? `Hold on ${s.name}` : 'Step closer' : `Point at ${s.name}, head to knees in the frame`;
-  if (k >= 1) { session?.scan(s.id, average(s.sigs)); buzz.kill(); sfx.back(); toast(`${s.name} is scanned`); scanning = null; show('lobby'); drawLobby(); }
+  if (a?.track.sig && a.track.seen !== lastSeen && a.track.box.h > .3) {
+    lastSeen = a.track.seen; if (s.sigs.length && s.body !== a.track.id && Math.max(...s.sigs.map(q => similarity(q, a.track.sig!))) < .6) { s.sigs = []; s.seenMs = 0; s.at = 0; } // that is someone else: start over
+    s.body = a.track.id;
+    s.seenMs += s.at ? Math.min(700, now - s.at) : 0; s.at = now; s.sigs.push(a.track.sig);
+  }
+  const k = Math.min(1, s.sigs.length / SCAN_LOOKS, s.seenMs / SCAN_MS); $('scanbar').style.width = k * 100 + '%';
+  $('scantext').textContent = a ? a.track.box.h > .3 ? `Keep ${s.name} in the frame. ${s.name}, turn around slowly` : 'Step closer' : `Point at ${s.name}, head to knees in the frame`;
+  if (k >= 1) {
+    const views = viewsOf(s.sigs), twin = session?.state.players.find(p => p.id !== s.id && session!.known[p.id] && Math.max(...views.map(v => fit(v, session!.known[p.id]))) > TWINS);
+    session?.scan(s.id, views); buzz.kill(); sfx.back(); twin ? toast(`${s.name} and ${twin.name} look alike. Change one top, then scan again.`, 6500) : toast(`${s.name} is scanned`); scanning = null; show('lobby'); drawLobby(); }
 }
 
 // ---------- in the match ----------
@@ -115,17 +124,32 @@ let ammo = RULES.mag, reloading = 0, lastShot = 0, trigger = false, feed: { a: P
 function press(id: string, down: () => void, up?: () => void) { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch { /* synthetic */ } down(); }); if (up) for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, up); b.addEventListener('contextmenu', e => e.preventDefault()); }
 press('fire', () => { unlock(); trigger = true; $('fire').classList.add('on'); }, () => { trigger = false; $('fire').classList.remove('on'); });
 press('reload', () => reload()); press('zoom', () => zoomTo(vision.zoom === 1 ? 2 : 1));
-function zoomTo(z: number) { vision.zoom = stage.zoom = z; vision.tracker.clear(); $('zoom').classList.toggle('on', z > 1); $('zoom').textContent = z > 1 ? '1×' : '2×'; }
+function zoomTo(z: number) { vision.zoom = stage.zoom = z; $('zoom').classList.toggle('on', z > 1); $('zoom').textContent = z > 1 ? '1×' : '2×'; }
 function reload() { if (reloading || ammo === RULES.mag || !alive()) return; reloading = performance.now() + RULES.reloadMs; stage.reload(RULES.reloadMs); sfx.magOut(); setTimeout(sfx.magIn, RULES.reloadMs * .6); setTimeout(sfx.bolt, RULES.reloadMs * .82); }
 const alive = () => session?.state.phase === 'live' && !!session.mine()?.alive;
-const others = () => session!.state.players.filter(p => p.id !== session!.me && p.online);
-/** Who this body is, given everyone else who is physically in the house, including teammates and players who are out. */
-const nameBody = (votes: Record<string, number>) => { const all = others(), r = identify(votes, all.map(p => p.id), session!.sigs); return { p: all.find(p => p.id === r.id), sure: r.sure }; };
+/** Everyone who may be in the house: teammates and players who are out too, and someone whose phone dropped off if we know their clothes. */
+const others = () => session!.state.players.filter(p => p.id !== session!.me && (p.online || session!.known[p.id]));
+let names = new Map<Track, Name>();
+/** Who is who in the newest picture, worked out together. People missing from it are named on their own, so they cannot take a name from someone in view. */
+function nameBodies() {
+  const ids = others().map(p => p.id), known = session!.known, all = vision.tracker.tracks, last = Math.max(...all.map(t => t.seen)), inView = all.filter(t => t.seen === last); names = new Map();
+  identify(inView, ids, known).forEach((n, i) => names.set(inView[i], n)); for (const t of all) if (t.seen !== last) names.set(t, identify([t], ids, known)[0]);
+}
+const nameBody = (t: Track) => { const n = names.get(t); return { p: n?.id ? session!.player(n.id) : undefined, sure: !!n?.sure }; };
+/** Shots at someone not recognised yet wait a moment and count once the game knows who it is. */
+let early: { track: Track; zone: Zone; at: number }[] = [];
+function settle(now: number) {
+  early = early.filter(s => {
+    const { p } = nameBody(s.track); if (p) { session!.hit(p.id, s.zone); return false; }
+    if (now - s.at < 500) return true;
+    if (now - unknownAt > 4000) { unknownAt = now; toast('Can’t tell who that is. Scan outfits in the lobby.'); } return false;
+  });
+}
 
 function shoot(now: number) {
   lastShot = now; if (ammo <= 0) { trigger = false; sfx.dry(); return reload(); }
   ammo--; stage.fire(); sfx.shot(); buzz.shot(); const a = vision.tracker.aimed(now);
-  if (a) { const { p } = nameBody(a.track.votes); if (p) session!.hit(p.id, a.zone); else if (now - unknownAt > 4000) { unknownAt = now; toast('Can’t tell who that is. Scan outfits in the lobby.'); } }
+  if (a) { const { p } = nameBody(a.track); if (p) session!.hit(p.id, a.zone); else early.push({ track: a.track, zone: a.zone, at: now }); }
   if (ammo === 0) setTimeout(reload, 140);
 }
 function onEvent(e: GameEvent) {
@@ -160,8 +184,8 @@ function hud(now: number) {
   stage.alive = me.alive; stage.armed = st.phase === 'live' && me.alive; stage.health = me.hp / 100; stage.shielded = me.alive && t < me.shieldUntil;
   // Names over the people the camera can see.
   const scale = stage.scale(), tracks = vision.tracker.tracks.filter(q => now - q.seen < vision.tracker.hold && now - q.first > 60); while (tagEls.length < tracks.length) { const e = el('span'); tagEls.push(e); $('tags').append(e); }
-  tagEls.forEach((e, i) => { const q = tracks[i]; if (!q) { e.style.display = 'none'; return; } const { p, sure } = nameBody(q.votes), b = vision.toScreen(q.box, scale); e.style.display = ''; const out = !!p && !p.alive, label = !p ? 'Unknown' : p.bot ? (out ? 'Down' : 'Target') : (sure ? '' : '~') + p.name + (out ? ' is out' : t < p.shieldUntil ? ' (shield)' : ''); if (e.textContent !== label) e.textContent = label; e.className = out || !p ? 'out' : ''; e.style.setProperty('--c', p ? hexOf(p) : '#fff'); e.style.transform = `translate(${(b.x + b.w / 2).toFixed(1)}px,${Math.max(78, b.y - 9).toFixed(1)}px) translate(-50%,-100%)`; });
-  const aim = vision.tracker.aimed(now), on = aim && nameBody(aim.track.votes).p, mate = !!on && st.settings.mode === 'teams' && on.team === me.team; $('cross').className = on && on.alive && me.alive ? mate ? 'lock friend' : 'lock' : '';
+  tagEls.forEach((e, i) => { const q = tracks[i]; if (!q) { e.style.display = 'none'; return; } const { p, sure } = nameBody(q), b = vision.toScreen(q.box, scale); e.style.display = ''; const out = !!p && !p.alive, label = !p ? 'Unknown' : p.bot ? (out ? 'Down' : 'Target') : (sure ? '' : '~') + p.name + (!p.online ? ' (left)' : out ? ' is out' : t < p.shieldUntil ? ' (shield)' : ''); if (e.textContent !== label) e.textContent = label; e.className = out || !p ? 'out' : ''; e.style.setProperty('--c', p ? hexOf(p) : '#fff'); e.style.transform = `translate(${(b.x + b.w / 2).toFixed(1)}px,${Math.max(78, b.y - 9).toFixed(1)}px) translate(-50%,-100%)`; });
+  const aim = vision.tracker.aimed(now), on = aim && nameBody(aim.track).p, mate = !!on && st.settings.mode === 'teams' && on.team === me.team; $('cross').className = on && on.online && on.alive && me.alive ? mate ? 'lock friend' : 'lock' : '';
 }
 
 // ---------- menu and result ----------
@@ -178,7 +202,7 @@ $('again').onclick = () => { if (practice) session?.start(); else session?.toLob
 function loop(now: number) {
   requestAnimationFrame(loop); vision.pump(now);
   if (screen === 'scan') scanFrame(now);
-  if (screen === 'game' && session) { if (reloading && now >= reloading) { reloading = 0; ammo = RULES.mag; } if (trigger && alive() && !reloading && now - lastShot >= 1000 / RULES.shotsPerSecond) shoot(now); hud(now); }
+  if (screen === 'game' && session) { nameBodies(); settle(now); if (reloading && now >= reloading) { reloading = 0; ammo = RULES.mag; } if (trigger && alive() && !reloading && now - lastShot >= 1000 / RULES.shotsPerSecond) shoot(now); hud(now); }
   stage.frame(now);
 }
 requestAnimationFrame(loop);

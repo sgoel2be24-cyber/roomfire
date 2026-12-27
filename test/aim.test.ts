@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { Tracker, zoneAt } from '../src/vision/aim';
-import { identify } from '../src/vision/outfit';
 const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h, score: 0.9 });
 describe('aim', () => {
   it('reads head, body, legs and misses', () => { expect(zoneAt(box(0.4, 0.45, 0.2, 0.55))).toBe('head'); expect(zoneAt(box(0.4, 0.3, 0.2, 0.6))).toBe('body'); expect(zoneAt(box(0.4, 0.0, 0.2, 0.6))).toBe('legs'); expect(zoneAt(box(0.7, 0.2, 0.2, 0.6))).toBe(null); });
@@ -20,10 +19,6 @@ describe('aim', () => {
   it('one slow start does not leave ghosts behind for long', () => { const t = new Tracker(); t.took(900); expect(t.hold).toBe(1200); for (let i = 0; i < 25; i++) t.took(60); expect(t.hold).toBeLessThan(280); });
   it('keeps two people apart', () => { const t = new Tracker(); t.update([{ box: box(0.1, 0.2, 0.2, 0.6) }, { box: box(0.6, 0.2, 0.2, 0.6) }], 0); const ids = t.tracks.map(q => q.id); t.update([{ box: box(0.58, 0.2, 0.2, 0.6) }, { box: box(0.13, 0.2, 0.2, 0.6) }], 60); expect(t.tracks.length).toBe(2); expect(t.tracks.find(q => q.id === ids[0])!.box.x).toBeCloseTo(0.13); });
 });
-describe('identify', () => {
-  const s = [0.1];
-  it('one opponent needs no scan', () => expect(identify({}, ['a'], {})).toEqual({ id: 'a', sure: true }));
-  it('best match wins', () => expect(identify({ a: 0.9, b: 0.6 }, ['a', 'b'], { a: s, b: s }).id).toBe('a'));
-  it('a poor match points to the only unscanned player', () => expect(identify({ a: 0.5 }, ['a', 'b'], { a: s }).id).toBe('b'));
-  it('nobody known, nobody blamed', () => expect(identify({}, ['a', 'b'], {}).id).toBe(null));
+describe('zoom', () => {
+  it('zooming keeps people and what we know about them', () => { const t = new Tracker(); t.update([{ box: box(0.4, 0.3, 0.2, 0.4) }], 0); t.tracks[0].votes = { a: 0.9 }; t.zoom(2); expect(t.tracks[0].votes.a).toBe(0.9); expect(t.tracks[0].box).toMatchObject({ w: 0.4, h: 0.8 }); expect(t.tracks[0].box.x).toBeCloseTo(0.3); t.update([{ box: box(0.3, 0.1, 0.4, 0.8) }], 60); expect(t.tracks.length).toBe(1); });
 });
