@@ -1,5 +1,6 @@
 import { FilesetResolver, ObjectDetector } from '@mediapipe/tasks-vision';
 import { clarity, inFront, signature } from './outfit';
+import { outline } from './outline';
 import type { Seen } from './aim';
 /** Finds people off the main thread so the picture never stutters. Frames stay on the phone. */
 let det: ObjectDetector | null = null, last = 0;
@@ -31,7 +32,8 @@ self.onmessage = async (ev: MessageEvent) => {
         const b = d.boundingBox!, box = { x: b.originX / img.width, y: b.originY / img.height, w: b.width / img.width, h: b.height / img.height, score: d.categories[0].score };
         return { box };
       });
-      if (m.sig) { const all = found.map(f => f.box); for (const f of found) { const front = inFront(f.box, all); f.clear = clarity(f.box, front); if (f.clear) f.sig = signature(img.data, img.width, img.height, f.box, front) ?? undefined; } }
+      const all = found.map(f => f.box); for (const f of found) f.air = outline(img.data, img.width, img.height, f.box, all);
+      if (m.sig) { for (const f of found) { const front = inFront(f.box, all); f.clear = clarity(f.box, front); if (f.clear) f.sig = signature(img.data, img.width, img.height, f.box, front) ?? undefined; } }
     } catch (e) { post({ t: 'error', why: String(e) }); }
     post({ t: 'found', found, at: m.at, ms: performance.now() - t0 });
   }

@@ -40,10 +40,12 @@
   <div id="ammo">40</div><div class="mag"><b><i id="magbar"></i></b></div>
   <div id="big" role="status"></div>
   <button id="zoom" aria-label="Zoom">2×</button><button id="reload" aria-label="Reload"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 3v4.6h-4.6"/></svg></button><button id="fire" aria-label="Fire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.4"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg></button>
+  <button id="nade" aria-label="Launch grenade" hidden><svg viewBox="0 0 24 24"><path d="M7 13.5a5.5 5.5 0 0 1 11 0v1.6a5.5 5.5 0 0 1-11 0zM7 14.3h11M10.4 8.4V5.2h4.2v3.2M14.6 5.2h2.6a2 2 0 0 1 2 2v3"/></svg><b id="nades">2</b></button>
 </section>
 
-<section id="scan" aria-label="Scan outfit"><div class="frame"></div><p id="scantext"></p><b><i id="scanbar"></i></b><button id="scanstop" class="small">Cancel</button></section>
-<section id="menu" role="dialog" aria-label="Menu"><div><h2>Match menu</h2><p>The match keeps running.</p><button id="resume" class="main">Keep playing</button><button id="sound">Sound on</button><button id="quit">Leave match</button></div></section>
+<section id="scan" aria-label="Scan player"><div class="frame"></div><p id="scantext"></p><b><i id="scanbar"></i></b><button id="scanstop" class="small">Cancel</button></section>
+<section id="menu" role="dialog" aria-label="Menu"><div><h2>Match menu</h2><p>The match keeps running.</p><div id="late"></div><button id="resume" class="main">Keep playing</button><button id="sound">Sound on</button><button id="quit">Leave match</button></div></section>
+<section id="faceask" role="dialog" aria-label="Your face"><div><h2>Use your face?</h2><p>It helps other players’ phones be sure it’s you they hit. It is turned into numbers, never saved as a photo, shared only with phones in this match, and forgotten when they leave it. Under 18? Ask a parent first.</p><button id="faceyes" class="main">Yes, use my face</button><button id="faceno">No, just my body and clothes</button></div></section>
 <section id="over" class="sheet" aria-label="Result"><h2 id="result"></h2><ol id="board"></ol><div class="go"><button id="again" class="main">Play again</button><button id="exit">Leave</button></div></section>
 <div id="turn"><svg viewBox="0 0 120 80"><rect x="42" y="6" width="36" height="68" rx="7"/><path d="M20 58A44 44 0 0 1 20 20M12 24l8-6 7 7"/></svg><p>Turn your phone sideways to play</p></div>
 <div id="toast" role="alert"></div>

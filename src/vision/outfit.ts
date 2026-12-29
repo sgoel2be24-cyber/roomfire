@@ -1,6 +1,6 @@
 import { headHeight, type Box } from './aim';
 /**
- * Tells players apart by what they wear. A look is a colour histogram of the top and one of the legs. No faces, nothing leaves the match.
+ * Tells players apart by what they wear. A look is a colour histogram of the top and one of the legs. `who.ts` adds body and face prints to it.
  * Each half has every hue in dark, middle and light (navy is not sky blue), then greys from black to white.
  */
 const HUES = 12, TONES = 3, GREYS = 5, HALF = HUES * TONES + GREYS, OLD_HALF = HUES + GREYS;
@@ -64,7 +64,7 @@ const hasLegs = (s: number[]) => s[s.length / 2] >= 0;
 /** 0..1. Legs count only when both looks show them. */
 export function similarity(a: number[], b: number[]): number {
   const top = halfAlike(a, b, 0);
-  return hasLegs(a) && hasLegs(b) ? top * 0.68 + halfAlike(a, b, 1) * 0.32 : top;
+  return hasLegs(a) && hasLegs(b) ? top ** 0.68 * halfAlike(a, b, 1) ** 0.32 : top; // multiplied, so the right top with the wrong trousers is not nearly right
 }
 /** How well a look fits a scanned player from whichever side fits best. */
 export const fit = (sig: number[], views: number[][]) => Math.max(0, ...views.map(v => similarity(sig, v)));
@@ -80,39 +80,3 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+
 export const pack = (look: number[]) => { const p = (s: number[]) => s.map(v => LETTERS[Math.round(Math.sqrt(Math.min(1, Math.max(0, v))) * 63)]).join(''); return p(look.slice(0, HALF)) + (hasLegs(look) ? p(look.slice(HALF)) : '-'); };
 export const validPack = (s: unknown): s is string[] => Array.isArray(s) && s.length > 0 && s.length <= VIEWS && s.every(v => typeof v === 'string' && PACKED.test(v));
 export const unpack = (s: string) => { const u = (t: string) => [...t].map(c => (LETTERS.indexOf(c) / 63) ** 2); return [...u(s.slice(0, HALF)), ...(s.length === LOOK_LEN ? u(s.slice(HALF)) : new Array(HALF).fill(-1))]; };
-
-/** What the camera has gathered about one body: how well it fits each scanned player, and who we last said it was. */
-export interface Body { votes: Record<string, number>; weight: number; name?: string }
-/** Add one sighting. Clear sightings count for more; about eight clear ones are remembered. */
-export function vote(b: Body, sig: number[], known: Record<string, number[][]>, clear = 1) {
-  b.weight = Math.min(8, b.weight + clear);
-  for (const id in known) { const s = fit(sig, known[id]); b.votes[id] = id in b.votes ? b.votes[id] + (s - b.votes[id]) * Math.min(1, clear / b.weight) : s; }
-}
-export interface Name { id: string | null; sure: boolean }
-const UNSCANNED = 0.7, STRANGER = 0.55, CLOSE = 0.015, SURE = 0.05, KEEP = 0.03, TWICE = 0.1;
-/**
- * Name everyone in the picture together. One other player: it must be them. Otherwise the best fit overall, where two bodies
- * share a name only if nothing else is close. The one player nobody scanned is whoever fits no scan. A toss-up stays unnamed.
- */
-export function identify(bodies: Body[], others: string[], known: Record<string, number[][]>): Name[] {
-  if (others.length === 1) return bodies.map(() => ({ id: others[0], sure: true }));
-  const unscanned = others.filter(id => !known[id]);
-  const picks = bodies.map(b => {
-    const l: [string | null, number][] = others.filter(id => known[id] && id in b.votes).map(id => [id, b.votes[id] + (b.name === id ? KEEP : 0)]);
-    if (unscanned.length === 1) l.push([unscanned[0], UNSCANNED]); else l.push([null, unscanned.length ? UNSCANNED : STRANGER]);
-    return l.sort((p, q) => q[1] - p[1]);
-  });
-  let best = -Infinity, chosen: number[] = [];
-  const walk = (i: number, sum: number, at: number[], used: string[]) => {
-    if (i === picks.length) { if (sum > best) { best = sum; chosen = at; } return; }
-    picks[i].slice(0, 3).forEach(([id, s], k) => walk(i + 1, sum + s - (id && used.includes(id) ? TWICE : 0), [...at, k], id ? [...used, id] : used));
-  };
-  walk(0, 0, [], []);
-  const ids = picks.map((l, i) => l[chosen[i]][0]);
-  return bodies.map((b, i) => {
-    const id = ids[i]; if (!id) return { id: null, sure: false }; if (!known[id]) return { id, sure: false };
-    const rival = Math.max(0, ...picks[i].filter(([o]) => o && o !== id && known[o] && !ids.some((x, j) => j !== i && x === o)).map(p => p[1])), lead = picks[i][chosen[i]][1] - rival;
-    if (lead < CLOSE) return { id: null, sure: false };
-    b.name = id; return { id, sure: lead > SURE };
-  });
-}

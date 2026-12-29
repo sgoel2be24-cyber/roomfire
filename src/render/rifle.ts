@@ -27,6 +27,8 @@ function grain() { // fine scratches and speckle, so light breaks up across flat
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.09, 0.09); return t;
 }
 export const MUZZLE = new THREE.Vector3(0, 0.9, -61);
+/** Where grenades leave the launcher under the barrel. */
+export const TUBE = new THREE.Vector3(0, -4.9, -37);
 export const SIGHT = new THREE.Vector3(0, 5.35, -49.5);
 
 export function buildRifle() {
@@ -60,6 +62,8 @@ export function buildRifle() {
   { const hood = new THREE.TorusGeometry(1.22, .17, 10, 28, Math.PI * 1.36); hood.rotateZ(-Math.PI * .18); for (const z of [-48.6, -49.4, -50.2]) { const g = hood.clone(); g.translate(0, 5.05, z); b.push(g.toNonIndexed()); } }
   b.push(tube(.17, 0, .001, 0, 0)); { const post = new THREE.CylinderGeometry(.15, .24, 1.7, 14); post.translate(0, 4.5, -49.5); b.push(post.toNonIndexed()); const dot = new THREE.SphereGeometry(.2, 14, 10); dot.translate(0, SIGHT.y - .05, -49.4); w.push(dot.toNonIndexed()); }
   a.push(tube(1.5, -54, -60.4, .9, 0, 1.42)); b.push(tube(1.56, -53.6, -54.6, .9)); for (const z of [-55.6, -57.2, -58.8]) for (const x of [-1, 1]) c.push(sect(rr(.6, .9, .2, x * 1.25, 1.5), z, z - .9, .05)); c.push(tube(.85, -60.38, -60.46, .9));
+  // Grenade launcher under the barrel, in front of the hand.
+  b.push(tube(2.05, -20, -36, -4.9), sect(rr(2.6, 2.2, .6, 0, -2.9), -22, -26, .25), sect(rr(2.6, 2.2, .6, 0, -2.4), -32, -35, .25)); a.push(tube(2.35, -20, -23.5, -4.9), tube(2.3, -34.2, -36.4, -4.9)); c.push(tube(1.7, -36.4, -36.5, -4.9));
   // Below the line: magazine, grip, stock. Mostly hidden, seen on the title screen and while reloading.
   const mag = new THREE.Shape(); mag.moveTo(-14.5, -3); mag.quadraticCurveTo(-13.4, -12, -7, -20.5); mag.lineTo(-1.4, -17.4); mag.quadraticCurveTo(-7, -10.5, -7.6, -3); mag.closePath(); const magGeo = [side(mag, 2.7, 0, .3)]; for (let i = 0; i < 4; i++) { const r = side(poly([[-13.5 + i * 1.5, -7 - i * 3.1], [-13.1 + i * 1.6, -7.9 - i * 3.1], [-8 + i * 1.35, -6.7 - i * 2.75], [-8.2 + i * 1.35, -5.9 - i * 2.75]]), 3.0, 0, .12); magGeo.push(r); }
   c.push(side(poly([[-27.6, -3.2], [-22.6, -3.2], [-25.6, -13.4], [-30.6, -12.4]]), 3, 0, .5), side(poly([[-38, 1.4], [-60, .4], [-61, -8.6], [-57, -8.8], [-38, -3.4]]), 3.4, 0, .5));
